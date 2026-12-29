@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}Katalog - SisaWarung{% endblock %}
+
+{% block content %}
+<div class="container py-3">
+  <!-- Filter Zone -->
+  <div class="d-flex flex-wrap gap-2 mb-4">
+    <a href="{{ url_for('catalog') }}" class="btn btn-sm rounded-pill {% if not selected_zone %}btn-solid theme-success{% else %}btn-outline theme-secondary{% endif %}">Semua Zone</a>
+    {% for z in zones %}
+      <a href="{{ url_for('catalog', zone=z) }}" class="btn btn-sm rounded-pill {% if selected_zone == z %}btn-solid theme-success{% else %}btn-outline theme-secondary{% endif %}">{{ z }}</a>
+    {% endfor %}
+  </div>
+
+  <!-- Grid Kartu Menu: Mobile 1 Kolom, Desktop 3 Kolom -->
+  {% if foods %}
+  <div class="row g-5">
+    {% for food in foods %}
+    {% set in_cart = session.get('cart', {}).get(food.id|string, 0) %}
+    {% set remaining_stock = food.stock - in_cart %}
+    <div class="col-12 lg:col-4">
+      <div class="card border-0 shadow-sm rounded-7 overflow-hidden h-100 bg-white">
+        <div class="position-relative bg-subtle-primary" style="height: 220px;">
+          {% if food.image %}
+            <img src="{{ food.image if food.image.startswith('data:') else url_for('static', filename='uploads/' + food.image) }}" class="w-100 h-100 object-fit-cover" alt="{{ food.title }}">
+          {% else %}
+            <div class="w-100 h-100 d-flex align-items-center justify-content-center fg-primary">
+              <i class="bi bi-image fs-3xl"></i>
+            </div>
+          {% endif %}
+
+          <!-- Badge Posisi Stok Makanan -->
+          <span class="position-absolute top-0 start-0 m-3 badge bg-inverse fg-contrast-inverse rounded-pill px-3 py-1 shadow-sm">
+            Stok: {{ food.stock }} porsi
+          </span>
+
+          <!-- Alas Label Putih untuk Background Diskon -->
+          <span class="position-absolute top-0 end-0 m-3 fw-bold fs-md fg-danger bg-white rounded-pill px-3 py-1 shadow-sm border border-subtle-danger">
+            -{{ food.discount_percent|int }}%
+          </span>
+
+          <!-- Badge Pilihan AI (Jika Disetujui Penjual) -->
+          {% if food.is_featured and food.agent_badge %}
+          <span class="position-absolute bottom-0 start-0 m-3 badge bg-warning fg-dark rounded-pill px-3 py-1 shadow-sm fw-bold">
+            <i class="bi bi-stars me-1"></i>{{ food.agent_badge }}
+          </span>
+          {% endif %}
+        </div>
+
+        <div class="card-body d-flex flex-column justify-content-between p-4">
+          <div>
+            <div class="d-flex justify-content-between align-items-end mb-2">
+              <h5 class="fw-bold mb-0">{{ food.title }}</h5>
+              <div class="text-end lh-1">
+                <small class="d-block text-decoration-line-through fg-3 fs-xs">Rp {{ "{:,}".format(food.original_price).replace(",", ".") }}</small>
+                <span class="fw-bold fs-lg fg-body">Rp {{ "{:,}".format(food.discount_price).replace(",", ".") }}</span>
+              </div>
+            </div>
+            <p class="small fg-2 mb-4">{{ food.description or 'Paket makanan siap ambil hari ini.' }}</p>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+            <div class="small fw-semibold fg-body lh-sm">
+              <div>{{ food.seller_name }},</div>
+              <div class="fg-3">{{ food.seller_zone }}</div>
+            </div>
+
+            {% if session.get('role') == 'buyer' %}
+              <form action="{{ url_for('add_to_cart', food_id=food.id) }}" method="POST">
+                <button type="submit" class="btn btn-solid theme-info btn-sm rounded-pill px-3 fw-bold" {% if remaining_stock <= 0 %}disabled{% endif %}>
+                  {% if remaining_stock <= 0 %}
+                    MAX STOK ({{ in_cart }})
+                  {% elif in_cart > 0 %}
+                    ADD TO CART ({{ in_cart }})
+                  {% else %}
+                    ADD TO CART
+                  {% endif %}
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="text-center py-5 bg-white rounded-7 shadow-sm">
+    <p class="fg-3 mb-0">Belum ada makanan tersedia pada zone ini.</p>
+  </div>
+  {% endif %}
+</div>
+
+
+<!-- Sticky Bottom Bar -->
+<div class="fixed-bottom bg-success fg-white py-3 shadow-lg">
+  <div class="container">
+    {% if not session.get('user_id') %}
+      <div class="text-center">
+        <a href="{{ url_for('login') }}" class="fg-white fw-bold text-decoration-none d-block">
+          Login untuk belanja
+        </a>
+      </div>
+    {% elif session.get('role') == 'buyer' %}
+      <div class="d-flex justify-content-between align-items-center">
+        <div class="fw-bold">
+          TOTAL Rp. {{ "{:,}".format(cart_total_price).replace(",", ".") }}
+        </div>
+        <button type="button" class="btn btn-solid theme-info btn-sm rounded-pill px-4 fw-bold" data-bs-toggle="dialog" data-bs-target="#cartDialog">
+          {{ cart_total_items }} items
+        </button>
+      </div>
+    {% else %}
+      <div class="text-center">
+        <a href="{{ url_for('dashboard_seller') }}" class="fg-white fw-bold text-decoration-none">
+          Kelola Warung Saya →
+        </a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Dialog Rincian Keranjang (Bootstrap v6 <dialog>) -->
+{% if session.get('role') == 'buyer' %}
+<dialog class="dialog rounded-7" id="cartDialog">
+  <div class="dialog-header">
+    <h5 class="dialog-title fw-bold">Keranjang Belanja ({{ cart_total_items }} items)</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Tutup"></button>
+  </div>
+  <div class="dialog-body">
+    {% if cart_details %}
+      <ul class="list-group list-group-flush mb-3">
+        {% for c in cart_details %}
+        <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+          <div>
+            <div class="fw-bold">{{ c.title }}</div>
+            <small class="fg-3">{{ c.seller_name }} ({{ c.seller_zone }}) • Stok: {{ c.stock }}</small>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <form action="{{ url_for('update_cart', food_id=c.id, action='dec') }}" method="POST">
+              <button type="submit" class="btn btn-xs btn-outline theme-secondary fw-bold">-</button>
+            </form>
+            <span class="fw-bold small">{{ c.qty }}</span>
+            <form action="{{ url_for('update_cart', food_id=c.id, action='inc') }}" method="POST">
+              <button type="submit" class="btn btn-xs btn-outline theme-secondary fw-bold" {% if c.qty >= c.stock %}disabled{% endif %}>+</button>
+            </form>
+            <span class="fw-bold fg-success ms-2">Rp {{ "{:,}".format(c.subtotal).replace(",", ".") }}</span>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      <div class="d-flex justify-content-between fw-bold fs-lg border-top pt-3">
+        <span>Total Bayar di Warung</span>
+        <span class="fg-success">Rp {{ "{:,}".format(cart_total_price).replace(",", ".") }}</span>
+      </div>
+    {% else %}
+      <p class="fg-3 text-center my-3">Keranjang masih kosong. Klik ADD TO CART pada menu.</p>
+    {% endif %}
+  </div>
+  {% if cart_details %}
+  <div class="dialog-footer justify-content-between">
+    <form action="{{ url_for('clear_cart') }}" method="POST">
+      <button type="submit" class="btn btn-outline theme-danger btn-sm">Kosongkan</button>
+    </form>
+    <form action="{{ url_for('checkout') }}" method="POST">
+      <button type="submit" class="btn btn-solid theme-success fw-bold">Pesan Sekarang</button>
+    </form>
+  </div>
+  {% endif %}
+</dialog>
+{% endif %}
+{% endblock %}

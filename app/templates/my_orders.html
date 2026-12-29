@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Pesanan Saya - SisaWarung{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <h4 class="fw-bold mb-4">Pesanan Saya</h4>
+
+  <h6 class="fw-bold fg-success mb-3">Belum Diambil (Dikelompokkan per Warung)</h6>
+  {% if grouped_pending %}
+    <div class="row g-4 mb-5">
+      {% for seller_id, group in grouped_pending.items() %}
+      <div class="col-12 md:col-6">
+        <div class="card shadow-sm border-success rounded-7 h-100 bg-white">
+          <div class="card-header bg-success fg-white d-flex flex-row justify-content-between align-items-center">
+            <span class="fw-bold">{{ group.warung_name }}</span>
+            <span class="badge bg-warning fg-contrast-warning">{{ group.warung_zone }}</span>
+          </div>
+          <div class="card-body d-flex flex-column">
+            <p class="small fg-2 mb-3">
+              <strong>Alamat Warung:</strong> {{ group.warung_address }}
+            </p>
+
+            {% if group.seller_phone %}
+            <a href="https://wa.me{{ group.seller_phone | replace('+', '') | replace(' ', '') | replace('-', '') }}"
+               target="_blank" class="btn btn-outline theme-success btn-sm w-100 mb-3">
+              <i class="bi bi-whatsapp me-1"></i>Chat Penjual
+            </a>
+            {% endif %}
+
+            <ul class="list-group list-group-flush mb-3 border-top border-bottom">
+              {% for item in group['items'] %}
+              <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                <div>
+                  <span class="fw-semibold">{{ item.title }}</span>
+                  <small class="fg-3 d-block">{{ item.quantity }}x Rp {{ "{:,}".format(item.discount_price).replace(",", ".") }}</small>
+                </div>
+                <span class="fw-bold">Rp {{ "{:,}".format(item.total_price).replace(",", ".") }}</span>
+              </li>
+              {% endfor %}
+            </ul>
+
+            <div class="d-flex justify-content-between align-items-center mt-auto pt-2">
+              <span class="fg-3">Total Bayar di Warung:</span>
+              <h5 class="fw-bold fg-success mb-0">Rp {{ "{:,}".format(group.total_bayar).replace(",", ".") }}</h5>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card border-0 shadow-sm rounded-7 text-center py-4 mb-5 bg-white">
+      <div class="card-body align-items-center">
+        <p class="fg-3 mb-2">Belum ada pesanan aktif.</p>
+        <a href="{{ url_for('catalog') }}" class="btn btn-solid theme-success btn-sm">Belanja Sekarang</a>
+      </div>
+    </div>
+  {% endif %}
+
+  <h6 class="fw-bold fg-2 mb-3">Riwayat Sudah Diambil</h6>
+  <div class="card shadow-sm border-0 rounded-7 bg-white">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Warung</th>
+              <th>Zone</th>
+              <th>Menu</th>
+              <th>Jumlah</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for hist in history_orders %}
+            <tr>
+              <td class="fw-semibold">{{ hist.warung_name }}</td>
+              <td><span class="badge badge-subtle theme-secondary">{{ hist.warung_zone }}</span></td>
+              <td>{{ hist.title }}</td>
+              <td>{{ hist.quantity }}x</td>
+              <td class="fw-bold">Rp {{ "{:,}".format(hist.total_price).replace(",", ".") }}</td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="5" class="text-center py-4 fg-3">Belum ada riwayat pesanan selesai.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

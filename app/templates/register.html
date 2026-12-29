@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Daftar {{ 'Penjual' if role == 'seller' else 'Pembeli' }} - SisaWarung{% endblock %}
+
+{% block navbar %}{% endblock %}
+
+{% block content %}
+<div class="container min-vh-100 d-flex align-items-center justify-content-center py-4">
+  <div class="col-12 md:col-8 lg:col-5">
+    <div class="card border-0 shadow-lg rounded-8 bg-success fg-white">
+      <div class="card-body p-5">
+        <div class="text-center mb-4">
+          <a href="{{ url_for('catalog') }}" class="fg-white text-decoration-none fw-bold fs-xl">SisaWarung</a>
+          <div class="small opacity-75 mt-1">
+            {{ 'Register Sebagai Penjual' if role == 'seller' else 'Register Sebagai Pembeli' }}
+          </div>
+        </div>
+
+        <form method="POST" action="{{ url_for('register', role=role) }}" onsubmit="return checkPasswordMatch()">
+          <input type="hidden" name="role" value="{{ role }}">
+
+          <!-- Nama / Nama Warung -->
+          <div class="row align-items-center g-2 mb-3">
+            <label class="col-4 col-form-label small fw-semibold fg-white">
+              {{ 'Nama Warung' if role == 'seller' else 'Nama' }}
+            </label>
+            <div class="col-8">
+              <input type="text" name="name" class="form-control bg-subtle-primary border-0"
+                     placeholder="{{ 'Contoh: Warteg Bahari' if role == 'seller' else 'Nama lengkap' }}" required>
+            </div>
+          </div>
+
+          <!-- Email -->
+          <div class="row align-items-center g-2 mb-3">
+            <label class="col-4 col-form-label small fw-semibold fg-white">Email</label>
+            <div class="col-8">
+              <input type="email" name="email" class="form-control bg-subtle-primary border-0" placeholder="nama@email.com" required>
+            </div>
+          </div>
+
+          <!-- Nomor WhatsApp -->
+          <div class="row align-items-center g-2 mb-3">
+            <label class="col-4 col-form-label small fw-semibold fg-white">Nomor whatsapp</label>
+            <div class="col-8">
+              <input type="tel" name="whatsapp_number" class="form-control bg-subtle-primary border-0"
+                     placeholder="6281234567890" {% if role == 'seller' %}required{% endif %}>
+            </div>
+          </div>
+
+          {% if role == 'seller' %}
+          <!-- Address (Khusus Seller) -->
+          <div class="row align-items-center g-2 mb-3">
+            <label class="col-4 col-form-label small fw-semibold fg-white">Address</label>
+            <div class="col-8">
+              <input type="text" name="address" class="form-control bg-subtle-primary border-0"
+                     placeholder="Alamat lengkap warung" required>
+            </div>
+          </div>
+
+          <!-- Zone Dropdown (Khusus Seller) -->
+          <div class="row align-items-center g-2 mb-3">
+            <label class="col-4 col-form-label small fw-semibold fg-white">Zone</label>
+            <div class="col-8">
+              <select name="zone" class="form-control bg-subtle-primary border-0" required>
+                <option value="" disabled selected>Pilih Zone...</option>
+                {% for z in zones %}
+                  <option value="{{ z }}">{{ z }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          {% endif %}
+
+          <!-- Password -->
+          <div class="row align-items-center g-2 mb-3">
+            <label class="col-4 col-form-label small fw-semibold fg-white">Password</label>
+            <div class="col-8">
+              <input type="password" name="password" id="pw1" class="form-control bg-subtle-primary border-0" placeholder="Minimal 6 karakter" minlength="6" required>
+            </div>
+          </div>
+
+          <!-- Confirm Password -->
+          <div class="row align-items-center g-2 mb-4">
+            <label class="col-4 col-form-label small fw-semibold fg-white">Confirm Password</label>
+            <div class="col-8">
+              <input type="password" name="confirm_password" id="pw2" class="form-control bg-subtle-primary border-0" placeholder="Ketik ulang password" minlength="6" required>
+            </div>
+          </div>
+
+          <div class="text-center">
+            <button type="submit" class="btn btn-solid theme-info w-100 fw-bold py-2 rounded-pill">
+              Daftar Sekarang
+            </button>
+          </div>
+        </form>
+
+        <div class="text-center mt-4 small">
+          Sudah punya akun? <a href="{{ url_for('login') }}" class="fg-white fw-bold">Login di sini</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function checkPasswordMatch() {
+    const p1 = document.getElementById('pw1').value;
+    const p2 = document.getElementById('pw2').value;
+    if (p1 !== p2) {
+      alert('Confirm Password tidak cocok dengan Password!');
+      return false;
+    }
+    return true;
+  }
+</script>
+{% endblock %}

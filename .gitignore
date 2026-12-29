@@ -1,0 +1,29 @@
+# Virtual Environment
+.venv/
+venv/
+env/
+
+# Python Cache & Build
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Environment Variables & Secrets
+.env
+.env.*
+
+# macOS System Files
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# VS Code & IDE
+.vscode/
+.idea/
+
+# User Uploaded Media (agar gambar tes lokal tidak ikut ter-push ke Git)
+app/static/uploads/*
+!app/static/uploads/.gitkeep

@@ -1,0 +1,362 @@
+{% extends "base.html" %}
+{% block title %}Dashboard Penjual - SisaWarung{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <!-- Info Warung -->
+  <div class="card border-0 shadow-sm rounded-7 bg-white mb-4">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <h4 class="fw-bold mb-1 text-center">{{ seller_info.name }}</h4>
+        <div class="small fg-3">
+          <span class="badge badge-subtle theme-success me-1">{{ seller_info.zone }}</span>
+          <span>{{ seller_info.address }}</span>
+        </div>
+      </div>
+      <div class="d-flex gap-2">
+        <span class="badge badge-subtle theme-warning px-3 py-2">Belum Diambil: {{ pending_orders|length }}</span>
+        <span class="badge badge-subtle theme-success px-3 py-2">Selesai: {{ completed_orders|length }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kotak Rekomendasi Asisten AI (Human-in-the-Loop) -->
+  {% if pending_actions %}
+  <div class="card border-0 shadow-sm rounded-7 bg-white mb-4 border-start border-4 border-warning">
+    <div class="card-body p-4">
+      <div class="d-flex align-items-center gap-2 mb-3">
+        <span class="badge bg-warning fg-dark rounded-pill px-3 py-2 fw-bold">
+          <i class="bi bi-stars me-1"></i>Rekomendasi Asisten AI ({{ pending_actions|length }})
+        </span>
+        <span class="small fg-3">Menunggu persetujuan Anda sebelum dipromosikan ke Telegram</span>
+      </div>
+
+      <div class="row g-3">
+        {% for action in pending_actions %}
+        <div class="col-12">
+          <div class="p-3 rounded-6 bg-subtle-warning border border-subtle-warning">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+              <div>
+                <h6 class="fw-bold mb-1">
+                  {{ action.food_title }}
+                  <span class="badge badge-subtle theme-danger ms-1">{{ action.proposed_badge }}</span>
+                </h6>
+                <p class="small fg-2 mb-0">
+                  <i class="bi bi-cpu me-1"></i><strong>Analisis AI:</strong> {{ action.reasoning }}
+                </p>
+              </div>
+              <div class="text-end small">
+                <span class="fg-3 d-block">Harga Anda: <strong>Rp {{ "{:,}".format(action.discount_price).replace(",", ".") }}</strong></span>
+                {% if action.proposed_price and action.proposed_price < action.discount_price %}
+                <span class="fg-danger fw-bold">Saran AI: Rp {{ "{:,}".format(action.proposed_price).replace(",", ".") }}</span>
+                {% endif %}
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top border-subtle-warning">
+              <form action="{{ url_for('approve_agent_action', action_id=action.id) }}" method="POST" class="d-flex flex-wrap align-items-center gap-3">
+                {% if action.proposed_price and action.proposed_price < action.discount_price %}
+                <div class="form-check mb-0">
+                  <input class="form-check-input" type="checkbox" name="apply_suggested_price" value="1" id="applyPrice{{ action.id }}" checked>
+                  <label class="form-check-label small fw-semibold" for="applyPrice{{ action.id }}">
+                    Turunkan harga ke Rp {{ "{:,}".format(action.proposed_price).replace(",", ".") }}
+                  </label>
+                </div>
+                {% endif %}
+                <button type="submit" class="btn btn-sm btn-solid theme-success fw-bold">
+                  <i class="bi bi-check-circle me-1"></i>Setujui &amp; Kirim ke Telegram
+                </button>
+              </form>
+
+              <form action="{{ url_for('reject_agent_action', action_id=action.id) }}" method="POST">
+                <button type="submit" class="btn btn-sm btn-outline theme-secondary fw-semibold">
+                  <i class="bi bi-x-lg me-1"></i>Abaikan
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+
+    <!-- Navigasi 3 Tab -->
+  <ul class="nav nav-pills mb-4 bg-white p-2 rounded-pill shadow-xs" role="tablist">
+    <li class="nav-item">
+      <button class="nav-link active fw-semibold" data-bs-toggle="tab" data-bs-target="#tabProduk" type="button">
+        Produk Tayang ({{ my_foods|length }})
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tabPending" type="button">
+        Pesanan Belum Diambil ({{ pending_orders|length }})
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tabCompleted" type="button">
+        Pesanan Sudah Diambil ({{ completed_orders|length }})
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <!-- Tab 1: Produk yang Tayang -->
+    <div class="tab-pane fade show active" id="tabProduk">
+      {% if my_foods %}
+      <div class="row g-4">
+        {% for food in my_foods %}
+        <div class="col-12 lg:col-4">
+          <div class="card border-0 shadow-sm rounded-7 overflow-hidden h-100 bg-white">
+            <div class="position-relative bg-subtle-primary" style="height: 200px;">
+              {% if food.image %}
+                <img src="{{ food.image if food.image.startswith('data:') else url_for('static', filename='uploads/' + food.image) }}" class="w-100 h-100 object-fit-cover" alt="{{ food.title }}">
+              {% else %}
+                <div class="w-100 h-100 d-flex align-items-center justify-content-center fg-primary">
+                  <i class="bi bi-image fs-3xl"></i>
+                </div>
+              {% endif %}
+
+              <!-- Badge Posisi Stok -->
+              <span class="position-absolute top-0 start-0 m-3 badge {% if food.stock > 0 %}bg-inverse fg-contrast-inverse{% else %}bg-danger fg-white{% endif %} rounded-pill px-3 py-1 shadow-sm">
+                {% if food.stock > 0 %}Stok: {{ food.stock }} porsi{% else %}Stok Habis (0){% endif %}
+              </span>
+
+              <!-- Alas Label Putih untuk Diskon -->
+              <span class="position-absolute top-0 end-0 m-3 fw-bold fs-sm fg-danger bg-white rounded-pill px-3 py-1 shadow-sm border border-subtle-danger">
+                -{{ food.discount_percent|int }}%
+              </span>
+
+              {% if food.is_featured and food.agent_badge %}
+              <span class="position-absolute bottom-0 start-0 m-3 badge bg-warning fg-dark rounded-pill px-3 py-1 shadow-sm fw-bold">
+                <i class="bi bi-stars me-1"></i>{{ food.agent_badge }}
+              </span>
+              {% endif %}
+            </div>
+
+            <div class="card-body d-flex flex-column justify-content-between p-4">
+              <div>
+                <div class="d-flex justify-content-between align-items-end mb-2">
+                  <h5 class="fw-bold mb-0">{{ food.title }}</h5>
+                  <div class="text-end lh-1">
+                    <small class="d-block text-decoration-line-through fg-3 fs-xs">Rp {{ "{:,}".format(food.original_price).replace(",", ".") }}</small>
+                    <span class="fw-bold fs-lg fg-success">Rp {{ "{:,}".format(food.discount_price).replace(",", ".") }}</span>
+                  </div>
+                </div>
+                <p class="small fg-2 mb-3">{{ food.description or '-' }}</p>
+              </div>
+
+              <div>
+                <div class="d-flex justify-content-between align-items-center small fw-semibold fg-3 border-top pt-2 mb-3">
+                  <span>{{ food.warung_name }}</span>
+                  <span class="fg-success">{{ food.zone }}</span>
+                </div>
+
+                <!-- Tombol Edit & Hapus -->
+                <div class="d-flex gap-2">
+                  <button type="button" class="btn btn-sm btn-outline theme-info flex-grow-1 fw-semibold"
+                          data-bs-toggle="dialog" data-bs-target="#editFoodDialog{{ food.id }}">
+                    <i class="bi bi-pencil-square me-1"></i>Edit
+                  </button>
+                  <form action="{{ url_for('delete_food', food_id=food.id) }}" method="POST"
+                        onsubmit="return confirm('Yakin ingin menghapus menu {{ food.title }}?');">
+                    <button type="submit" class="btn btn-sm btn-outline theme-danger fw-semibold">
+                      <i class="bi bi-trash me-1"></i>Hapus
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+
+                <!-- Dialog Edit Produk -->
+        <dialog class="dialog rounded-7" id="editFoodDialog{{ food.id }}">
+          <div class="dialog-header bg-info fg-white">
+            <h5 class="dialog-title fw-bold">Edit Produk Makanan</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Tutup"></button>
+          </div>
+          <form action="{{ url_for('edit_food', food_id=food.id) }}" method="POST" enctype="multipart/form-data">
+            <div class="dialog-body">
+              <div class="mb-3">
+                <label class="form-label fw-semibold">Nama Makanan</label>
+                <input type="text" name="title" class="form-control" value="{{ food.title }}" required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label fw-semibold">Deskripsi</label>
+                <textarea name="description" class="form-control" rows="2" required>{{ food.description or '' }}</textarea>
+              </div>
+              <div class="row g-3 mb-3">
+                <div class="col-6">
+                  <label class="form-label fw-semibold">Harga Asli (Rp)</label>
+                  <input type="number" name="original_price" class="form-control" min="1" value="{{ food.original_price }}" required>
+                </div>
+                <div class="col-6">
+                  <label class="form-label fw-semibold">Harga Diskon (Rp)</label>
+                  <input type="number" name="discount_price" class="form-control" min="1" value="{{ food.discount_price }}" required>
+                </div>
+              </div>
+              <div class="row g-3">
+                <div class="col-5">
+                  <label class="form-label fw-semibold">Stok Porsi</label>
+                  <input type="number" name="stock" class="form-control" min="0" value="{{ food.stock }}" required>
+                </div>
+                <div class="col-7">
+                  <label class="form-label fw-semibold">Ganti Foto (Opsional)</label>
+                  <input type="file" name="image" class="form-control" accept="image/*">
+                </div>
+              </div>
+            </div>
+            <div class="dialog-footer">
+              <button type="button" class="btn btn-outline theme-secondary" data-bs-dismiss="dialog">Batal</button>
+              <button type="submit" class="btn btn-solid theme-info fw-bold">Simpan Perubahan</button>
+            </div>
+          </form>
+        </dialog>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center py-5">
+        <p class="fg-3">Belum ada produk yang disediakan</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Tab 2: Pesanan Belum Diambil -->
+    <div class="tab-pane fade" id="tabPending">
+      <div class="card border-0 shadow-sm rounded-7 bg-white">
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Pembeli</th>
+                  <th>Menu</th>
+                  <th>Jumlah</th>
+                  <th>Total Bayar</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for o in pending_orders %}
+                <tr>
+                  <td>
+                    <div class="fw-bold">{{ o.buyer_name }}</div>
+                    <small class="fg-3">{{ o.buyer_phone or '-' }}</small>
+                  </td>
+                  <td>{{ o.title }}</td>
+                  <td>{{ o.quantity }} porsi</td>
+                  <td class="fw-bold fg-success">Rp {{ "{:,}".format(o.total_price).replace(",", ".") }}</td>
+                  <td>
+                    <form action="{{ url_for('complete_order', order_id=o.id) }}" method="POST">
+                      <button type="submit" class="btn btn-sm btn-solid theme-success fw-semibold">Sudah Diambil</button>
+                    </form>
+                  </td>
+                </tr>
+                {% else %}
+                <tr>
+                  <td colspan="5" class="text-center py-4 fg-3">Tidak ada pesanan yang menunggu diambil.</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
+        <!-- Tab 3: Pesanan Sudah Diambil -->
+    <div class="tab-pane fade" id="tabCompleted">
+      <div class="card border-0 shadow-sm rounded-7 bg-white">
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Pembeli</th>
+                  <th>Menu</th>
+                  <th>Jumlah</th>
+                  <th>Total Bayar</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for o in completed_orders %}
+                <tr>
+                  <td>
+                    <div class="fw-bold">{{ o.buyer_name }}</div>
+                    <small class="fg-3">{{ o.buyer_phone or '-' }}</small>
+                  </td>
+                  <td>{{ o.title }}</td>
+                  <td>{{ o.quantity }} porsi</td>
+                  <td class="fw-bold">Rp {{ "{:,}".format(o.total_price).replace(",", ".") }}</td>
+                  <td><span class="badge badge-subtle theme-success">Sudah Diambil</span></td>
+                </tr>
+                {% else %}
+                <tr>
+                  <td colspan="5" class="text-center py-4 fg-3">Belum ada riwayat pesanan yang sudah diambil.</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tombol Bulat Melayang (+) -->
+<button type="button" class="btn btn-icon btn-solid theme-info rounded-circle shadow-lg position-fixed bottom-0 end-0 m-4"
+        style="width: 60px; height: 60px; z-index: 1030;" data-bs-toggle="dialog" data-bs-target="#addFoodDialog" aria-label="Tambah Produk">
+  <i class="bi bi-plus-lg fs-xl fg-white"></i>
+</button>
+
+<!-- Dialog Tambah Produk -->
+<dialog class="dialog rounded-7" id="addFoodDialog">
+  <div class="dialog-header bg-success fg-white">
+    <h5 class="dialog-title fw-bold">Tambah Produk Makanan</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Tutup"></button>
+  </div>
+  <form method="POST" enctype="multipart/form-data">
+    <div class="dialog-body">
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Nama Makanan</label>
+        <input type="text" name="title" class="form-control" placeholder="Contoh: Takoyaki" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Deskripsi</label>
+        <textarea name="description" class="form-control" rows="2" placeholder="Deskripsi makanan..." required></textarea>
+      </div>
+      <div class="row g-3 mb-3">
+        <div class="col-6">
+          <label class="form-label fw-semibold">Harga Asli (Rp)</label>
+          <input type="number" name="original_price" class="form-control" min="1" placeholder="30000" required>
+        </div>
+        <div class="col-6">
+          <label class="form-label fw-semibold">Harga Diskon (Rp)</label>
+          <input type="number" name="discount_price" class="form-control" min="0" placeholder="15000" required>
+        </div>
+      </div>
+      <div class="row g-3">
+        <div class="col-5">
+          <label class="form-label fw-semibold">Stok Porsi</label>
+          <input type="number" name="stock" class="form-control" min="1" value="5" required>
+        </div>
+        <div class="col-7">
+          <label class="form-label fw-semibold">Foto Makanan</label>
+          <input type="file" name="image" class="form-control" accept="image/*">
+        </div>
+      </div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-outline theme-secondary" data-bs-dismiss="dialog">Batal</button>
+      <button type="submit" class="btn btn-solid theme-success fw-bold">Simpan &amp; Tayangkan</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
